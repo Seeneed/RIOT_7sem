@@ -1,0 +1,55 @@
+pipeline {
+    agent {
+        node {
+            label 'built-in'
+            customWorkspace 'D:\\Jenkins\\workspace\\FitnessCenter-CICD'
+        }
+    }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        timeout(time: 20, unit: 'MINUTES')
+    }
+    environment {
+        PATH = "C:\\Program Files\\Docker\\Docker\\resources\\bin;${env.PATH}"
+    }
+    stages {
+        stage('Checkout') {
+            options { timeout(time: 2, unit: 'MINUTES') }
+            steps {
+                script {
+                    def revision = checkout(scm).GIT_COMMIT
+                    echo "Commit: ${revision}"
+                    env.IMAGE_TAG = "ci-${env.BUILD_NUMBER}-${revision.take(8)}"
+                }
+            }
+        }
+        stage('Restore') {
+            steps { powershell 'dotnet restore lab10.sln; exit $LASTEXITCODE' }
+        }
+        stage('Build') {
+            steps { powershell 'dotnet build lab10.sln -c Release --no-restore; exit $LASTEXITCODE' }
+        }
+        stage('Test') { steps { powershell './ci/Test-Application.ps1' } }
+        stage('Package') {
+            steps {
+                powershell 'docker --context desktop-linux build -f Server/Dockerfile -t "fitness-server:$env:IMAGE_TAG" .; exit $LASTEXITCODE'
+                powershell 'docker --context desktop-linux image inspect --format "{{.Id}}" "fitness-server:$env:IMAGE_TAG"; exit $LASTEXITCODE'
+            }
+        }
+        stage('Deploy') {
+            steps {
+                powershell '''
+                    kubectl --context docker-desktop -n fitness-center set image deployment/fitness-server "server=fitness-server:$env:IMAGE_TAG"
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                    kubectl --context docker-desktop -n fitness-center rollout status deployment/fitness-server --timeout=180s
+                    exit $LASTEXITCODE
+                '''
+            }
+        }
+        stage('Verify') { steps { powershell './ci/Verify-Application.ps1' } }
+    }
+    post {
+        always { archiveArtifacts artifacts: 'Tests/TestResults/**/*.trx', allowEmptyArchive: true }
+    }
+}

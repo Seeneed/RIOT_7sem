@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: fitness-server
+  namespace: fitness-center
+  labels:
+    app: fitness-server
+spec:
+  type: ClusterIP
+  selector:
+    app: fitness-server
+  ports:
+    - port: 5000
+      targetPort: 5000
+      protocol: TCP
+      name: http

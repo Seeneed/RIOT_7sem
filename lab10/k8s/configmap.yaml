@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fitness-config
+  namespace: fitness-center 
+data:
+  APP_MODE: "kubernetes"
+  ENVIRONMENT: "production"
+  MAX_RETRIES: "3"

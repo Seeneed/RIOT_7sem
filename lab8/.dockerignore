@@ -1,0 +1,11 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+[Dd]ebug/
+[Rr]elease/
+[Dd]ockerfile*
+docker-compose*
+*.md
+.git/

@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: FitnessCenterDB
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=FitnessCenter123!
+      - MSSQL_PID=Developer
+    ports:
+      - "1434:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - fitness-network
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "FitnessCenter123!" -C -Q "SELECT 1" || exit 1
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 60s 
+
+  server:
+    build:
+      context: .
+      dockerfile: Server/Dockerfile
+    container_name: FitnessCenter
+    ports:
+      - "5001:5000"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://0.0.0.0:5000
+      - DB_CONNECTION_STRING=Server=sqlserver;Database=FitnessCenterDb;User Id=sa;Password=FitnessCenter123!;TrustServerCertificate=True;MultipleActiveResultSets=true;
+      - REPLICA_DB_CONNECTION_STRING=Server=sqlserver;Database=FitnessCenterDb_Replica;User Id=sa;Password=FitnessCenter123!;TrustServerCertificate=True;MultipleActiveResultSets=true;
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    networks:
+      - fitness-network
+    restart: unless-stopped
+
+volumes:
+  sqlserver_data:
+    driver: local
+
+networks:
+  fitness-network:
+    driver: bridge

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fitness-server
+  namespace: fitness-center 
+  labels:
+    app: fitness-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fitness-server
+  template:
+    metadata:
+      labels:
+        app: fitness-server
+    spec:
+      containers:
+        - name: server
+          image: fitness-server:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+              protocol: TCP
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Production"
+            - name: ASPNETCORE_URLS
+              value: "http://+:5000"
+            - name: APP_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: fitness-config
+                  key: APP_MODE
+            - name: ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: fitness-config
+                  key: ENVIRONMENT
+            - name: DB_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: fitness-db
+                  key: DB_CONNECTION_STRING
+            - name: REPLICA_DB_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: fitness-db
+                  key: REPLICA_DB_CONNECTION_STRING
+          readinessProbe:
+            httpGet:
+              path: /api/consensus/status
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/consensus/status
+              port: 5000
+            initialDelaySeconds: 20
+            periodSeconds: 10
